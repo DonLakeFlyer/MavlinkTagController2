@@ -113,6 +113,8 @@ int main(int argc, char** argv)
             //                  down-weight them (bearing_candidates.log weights); the
             //                  bearing stays at 135. --sim-noise-source-impulsive makes
             //                  it heavy-tailed for --detector-impulse-blank-factor.
+            //   external       start everything except iq_simulator.py; another program
+            //                  publishes the IQ on tcp://127.0.0.1:5555
             // Any other word is an iq_simulator preset, used only when no tag is configured.
             if (i + 1 < argc && argv[i + 1][0] != '-') {
                 simulatorPreset = argv[++i];
@@ -287,7 +289,10 @@ int main(int argc, char** argv)
         const bool isLevelPreset = simulatorPreset == "strong" || simulatorPreset == "moderate" || simulatorPreset == "marginal"
                                    || simulatorPreset == "below-marginal" || simulatorPreset == "competing"
                                    || simulatorPreset == "silent" || simulatorPreset == "power-line";
-        if (isLevelPreset) {
+        if (simulatorPreset == "external") {
+            logDebug() << "Simulator mode enabled (external IQ source: iq_simulator.py is not started;"
+                          " another program must publish on tcp://127.0.0.1:5555)";
+        } else if (isLevelPreset) {
             logDebug() << "Simulator mode enabled (level:" << simulatorPreset << " snr:" << simulatorSnrDb << "dB"
                       << " tx bearing:" << simulatorTxBearingDeg << "deg"
                       << " interferer snr:" << simulatorInterfererSnrDb << "dB"

@@ -354,22 +354,32 @@ void CommandHandler::_startSdrFrontEnd(LogFileManager* logFileManager, AirSpyDev
         // Tags are generated at DC (freq_offset_hz=0), so the decimator uses --shift-khz 0.
         sdrPathStatus = _sdrPathStatusText(deviceType, centerFrequencyMhz);
 
-        commandStr = _simulatorCommand(radioCenterFrequencyHz);
-        logDebug() << "SDR front end - using IQ Simulator stream source";
-        logDebug() << "  command:" << commandStr;
+        if (_simulatorPreset == "external") {
+            // --simulator external: another program publishes the IQ on the same ZMQ
+            // port in the same format, so iq_simulator.py is not started. Everything
+            // downstream is unchanged. The decimator logs IQ_STALL if nothing arrives.
+            const char* waiting = "Waiting for external IQ on tcp://127.0.0.1:5555";  // fits one 50-byte STATUSTEXT
+            logDebug() << "SDR front end -" << waiting << "(iq_simulator.py not started)";
+            _mavlink->sendStatusText(sdrPathStatus.c_str(), MAV_SEVERITY_INFO);
+            _mavlink->sendStatusText(waiting, MAV_SEVERITY_INFO);
+        } else {
+            commandStr = _simulatorCommand(radioCenterFrequencyHz);
+            logDebug() << "SDR front end - using IQ Simulator stream source";
+            logDebug() << "  command:" << commandStr;
 
-        _mavlink->sendStatusText(sdrPathStatus.c_str(), MAV_SEVERITY_INFO);
+            _mavlink->sendStatusText(sdrPathStatus.c_str(), MAV_SEVERITY_INFO);
 
-        logPath = logFileManager->filename(LogFileManager::DETECTORS, "iq_simulator", "log");
-        auto simProc = std::make_shared<MonitoredProcess>(
-                                                _mavlink,
-                                                "iq_simulator",
-                                                commandStr.c_str(),
-                                                logPath.c_str(),
-                                                MonitoredProcess::NoPipe,
-                                                nullptr);
-        simProc->start();
-        _trackProcess(simProc);
+            logPath = logFileManager->filename(LogFileManager::DETECTORS, "iq_simulator", "log");
+            auto simProc = std::make_shared<MonitoredProcess>(
+                                                    _mavlink,
+                                                    "iq_simulator",
+                                                    commandStr.c_str(),
+                                                    logPath.c_str(),
+                                                    MonitoredProcess::NoPipe,
+                                                    nullptr);
+            simProc->start();
+            _trackProcess(simProc);
+        }
 
         // Start airspyhf_decimator (subscribes to ZMQ, decimates by 200 to get 3840 Hz)
         // --shift-khz 0 because the simulator generates tags at DC (no hardware DC spur to avoid)
